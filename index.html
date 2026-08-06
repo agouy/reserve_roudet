@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Réserve du Roudet — parcelles</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@600&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0; height: 100%;
+      font-family: "Patrick Hand", "Comic Sans MS", system-ui, sans-serif;
+      background: #f4ead5;
+    }
+    #map { position: absolute; inset: 0; }
+
+    .panel {
+      position: absolute; z-index: 1;
+      background: #fffaf0;
+      border: 2px solid #4a3728;
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 3px 3px 0 rgba(74,55,40,.25);
+      font-size: 15px; color: #3d2e22;
+    }
+    .panel h3 {
+      margin: 0 0 8px;
+      font-family: "Caveat", "Patrick Hand", cursive;
+      font-size: 22px; font-weight: 600;
+    }
+    .basemap-switcher { top: 12px; right: 12px; }
+    .basemap-switcher button {
+      display: block; width: 100%; margin: 3px 0; padding: 4px 10px;
+      border: 1.5px solid #4a3728; background: #fffaf0; color: #3d2e22;
+      border-radius: 6px; cursor: pointer; font: inherit; text-align: left;
+    }
+    .basemap-switcher button.active { background: #4a3728; color: #fffaf0; }
+
+    .legend { bottom: 24px; right: 12px; }
+    .legend .row { display: flex; align-items: center; margin: 4px 0; gap: 8px; }
+    .legend .swatch {
+      width: 18px; height: 18px; border: 1.5px solid #4a3728; border-radius: 4px;
+    }
+
+    .parcelle-label {
+      font-family: "Patrick Hand", cursive;
+      font-size: 17px; font-weight: 700; color: #2a1f15;
+      text-shadow:
+        0 0 3px #fffaf0, 0 0 3px #fffaf0,
+        0 0 3px #fffaf0, 1px 1px 0 #fffaf0, -1px -1px 0 #fffaf0;
+      pointer-events: none; white-space: nowrap;
+      transform: translate(-50%, -50%);
+    }
+
+    .maplibregl-popup-content {
+      font-family: "Patrick Hand", cursive;
+      font-size: 15px; line-height: 1.5;
+      background: #fffaf0; color: #3d2e22;
+      border: 2px solid #4a3728; border-radius: 10px;
+      box-shadow: 3px 3px 0 rgba(74,55,40,.25);
+    }
+    .maplibregl-popup-content b { display: inline-block; min-width: 95px; color: #6b4a32; }
+    .maplibregl-popup-tip { display: none; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="panel basemap-switcher" id="basemap-switcher"></div>
+  <div class="panel legend" id="legend"></div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="data/parcelles.js"></script>
+  <script>
+    const CATEGORIES = {
+      "Bois":                       { color: "#6F8F5C" },
+      "Lande à bruyères / Bois":    { color: "#9C8BA8" },
+      "Pré (ruisseau)":             { color: "#88B0A6" },
+    };
+    const FALLBACK_COLOR = "#cccccc";
+
+    const BASEMAPS = {
+      plan: {
+        label: "Plan IGN",
+        tiles: ["https://data.geopf.fr/wmts?layer=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&style=normal&tilematrixset=PM&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image%2Fpng&TileMatrix={z}&TileCol={x}&TileRow={y}"],
+        attribution: "Plan IGN &copy; IGN / Géoplateforme",
+        maxzoom: 19,
+      },
+      ortho: {
+        label: "Orthophoto IGN",
+        tiles: ["https://data.geopf.fr/wmts?layer=ORTHOIMAGERY.ORTHOPHOTOS&style=normal&tilematrixset=PM&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image%2Fjpeg&TileMatrix={z}&TileCol={x}&TileRow={y}"],
+        attribution: "Orthophotos &copy; IGN / Géoplateforme",
+        maxzoom: 20,
+      },
+      voyager: {
+        label: "Carto Voyager",
+        tiles: ["https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+                "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+                "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+                "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"],
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+        maxzoom: 19,
+      },
+    };
+
+    // Soften every basemap so the parcels pop
+    const RASTER_PAINT = {
+      "raster-saturation": -0.55,
+      "raster-contrast": -0.15,
+      "raster-brightness-max": 0.96,
+      "raster-opacity": 0.85,
+    };
+
+    const sources = {};
+    const layers = [];
+    for (const [id, b] of Object.entries(BASEMAPS)) {
+      sources[`basemap-${id}`] = {
+        type: "raster", tiles: b.tiles, tileSize: 256,
+        attribution: b.attribution, maxzoom: b.maxzoom,
+      };
+      layers.push({
+        id: `basemap-${id}`, type: "raster", source: `basemap-${id}`,
+        layout: { visibility: id === "plan" ? "visible" : "none" },
+        paint: RASTER_PAINT,
+      });
+    }
+
+    sources.parcelles = { type: "geojson", data: window.PARCELLES_GEOJSON };
+
+    const fillColorExpr = ["match", ["get", "categorie"]];
+    for (const [name, cfg] of Object.entries(CATEGORIES)) fillColorExpr.push(name, cfg.color);
+    fillColorExpr.push(FALLBACK_COLOR);
+
+    layers.push(
+      { id: "parcelles-fill", type: "fill", source: "parcelles",
+        paint: { "fill-color": fillColorExpr, "fill-opacity": 0.7 } },
+      { id: "parcelles-outline", type: "line", source: "parcelles",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#4a3728", "line-width": 2.5, "line-opacity": 0.85 } }
+    );
+
+    function bboxCenter(geom) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const visit = (c) => {
+        if (typeof c[0] === "number") {
+          if (c[0] < minX) minX = c[0]; if (c[0] > maxX) maxX = c[0];
+          if (c[1] < minY) minY = c[1]; if (c[1] > maxY) maxY = c[1];
+        } else c.forEach(visit);
+      };
+      visit(geom.coordinates);
+      return { center: [(minX + maxX) / 2, (minY + maxY) / 2], bbox: [[minX, minY], [maxX, maxY]] };
+    }
+
+    const featureBoxes = window.PARCELLES_GEOJSON.features.map((f) => bboxCenter(f.geometry));
+    const bbox = featureBoxes.reduce(
+      (acc, fb) => [
+        [Math.min(acc[0][0], fb.bbox[0][0]), Math.min(acc[0][1], fb.bbox[0][1])],
+        [Math.max(acc[1][0], fb.bbox[1][0]), Math.max(acc[1][1], fb.bbox[1][1])],
+      ],
+      [[Infinity, Infinity], [-Infinity, -Infinity]]
+    );
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: { version: 8, glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources, layers },
+      bounds: bbox,
+      fitBoundsOptions: { padding: 50 },
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    map.addControl(new maplibregl.ScaleControl(), "bottom-left");
+
+    map.on("load", () => {
+      window.PARCELLES_GEOJSON.features.forEach((f, i) => {
+        const el = document.createElement("div");
+        el.className = "parcelle-label";
+        el.textContent = `B ${parseInt(f.properties.numero, 10)}`;
+        new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat(featureBoxes[i].center)
+          .addTo(map);
+      });
+    });
+
+    map.on("click", "parcelles-fill", (e) => {
+      const p = e.features[0].properties;
+      const ha = (p.contenance / 10000).toFixed(4);
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<b>Parcelle</b> ${p.section} ${parseInt(p.numero, 10)}<br>` +
+          `<b>Catégorie</b> ${p.categorie}<br>` +
+          `<b>Propriétaire</b> ${p.proprietaire}<br>` +
+          `<b>Statut</b> ${p.statut}<br>` +
+          `<b>Surface</b> ${ha} ha<br>` +
+          `<b>Commune</b> ${p.nom_com} (${p.code_insee})<br>` +
+          `<b>IDU</b> ${p.idu}`
+        )
+        .addTo(map);
+    });
+    map.on("mouseenter", "parcelles-fill", () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", "parcelles-fill", () => { map.getCanvas().style.cursor = ""; });
+
+    // Basemap switcher UI
+    const switcher = document.getElementById("basemap-switcher");
+    switcher.insertAdjacentHTML("afterbegin", "<h3>Fond de carte</h3>");
+    let active = "plan";
+    for (const [id, b] of Object.entries(BASEMAPS)) {
+      const btn = document.createElement("button");
+      btn.textContent = b.label;
+      if (id === active) btn.classList.add("active");
+      btn.addEventListener("click", () => {
+        for (const other of Object.keys(BASEMAPS)) {
+          map.setLayoutProperty(`basemap-${other}`, "visibility", other === id ? "visible" : "none");
+        }
+        switcher.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        active = id;
+      });
+      switcher.appendChild(btn);
+    }
+
+    // Legend
+    const legend = document.getElementById("legend");
+    legend.insertAdjacentHTML("afterbegin", "<h3>Habitats</h3>");
+    for (const [name, cfg] of Object.entries(CATEGORIES)) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `<span class="swatch" style="background:${cfg.color}"></span><span>${name}</span>`;
+      legend.appendChild(row);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Réserve du Roudet — rapport</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    @page { size: A4 portrait; margin: 16mm; }
+
+    :root {
+      --ink: #1f1b16;
+      --ink-soft: #6b6258;
+      --rule: #d6d1c8;
+      --rule-soft: #ece8e0;
+      --paper: #ffffff;
+    }
+
+    html, body {
+      margin: 0;
+      font-family: "Inter", system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 11.5pt;
+      line-height: 1.5;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    em, i, cite { font-style: normal; }
+    .footnote em { font-family: "EB Garamond", serif; font-weight: 500; }
+
+    .page {
+      width: 178mm;
+      min-height: 265mm;
+      margin: 0 auto;
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+    }
+    .page:last-child { page-break-after: auto; }
+
+    header.report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 0.5pt solid var(--ink);
+      padding-bottom: 4mm;
+      margin-bottom: 6mm;
+    }
+    .title {
+      font-family: "EB Garamond", "Times New Roman", serif;
+      font-size: 24pt;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      margin: 0;
+      line-height: 1.1;
+    }
+    .eyebrow {
+      font-size: 9pt;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-bottom: 1.5mm;
+    }
+    .meta {
+      text-align: right;
+      font-size: 9.5pt;
+      color: var(--ink-soft);
+      font-family: "EB Garamond", serif;
+    }
+    .meta .place { color: var(--ink); font-family: "Inter", sans-serif; font-size: 9pt; letter-spacing: 0.1em; text-transform: uppercase; }
+
+    /* --- Map page --- */
+    .map {
+      flex: 1;
+      min-height: 180mm;
+      border: 0.5pt solid var(--rule);
+      position: relative;
+      overflow: hidden;
+    }
+    .map.compact { min-height: 115mm; }
+
+    /* --- Projet page --- */
+    .prose {
+      margin: 0 0 5mm;
+      font-size: 11pt;
+      line-height: 1.6;
+      max-width: 158mm;
+    }
+    .prose h2 {
+      font-family: "EB Garamond", serif;
+      font-weight: 500;
+      font-size: 14pt;
+      letter-spacing: 0.01em;
+      margin: 7mm 0 2mm;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .prose h2:first-child { margin-top: 0; }
+    .prose p { margin: 0 0 2.5mm; }
+    .prose ul {
+      margin: 0 0 2.5mm;
+      padding-left: 4mm;
+      list-style: none;
+    }
+    .prose li {
+      position: relative;
+      padding-left: 4mm;
+      margin-bottom: 1.5mm;
+    }
+    .prose li::before {
+      content: "·";
+      position: absolute;
+      left: 0;
+      color: var(--ink-soft);
+    }
+    .prose li em, .prose strong, .prose em {
+      font-family: "EB Garamond", serif;
+      font-weight: 500;
+      font-style: normal;
+      color: var(--ink);
+    }
+
+    .stats-strip {
+      display: flex;
+      gap: 8mm;
+      padding: 4mm 0;
+      margin: 0 0 6mm;
+      border-top: 0.5pt solid var(--rule);
+      border-bottom: 0.5pt solid var(--rule);
+    }
+    .stats-strip .stat {
+      flex: 1;
+    }
+    .stats-strip .stat .label {
+      display: block;
+      font-size: 8pt;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-bottom: 1mm;
+    }
+    .stats-strip .stat .value {
+      font-family: "EB Garamond", serif;
+      font-size: 16pt;
+      font-weight: 500;
+      color: var(--ink);
+      line-height: 1.05;
+    }
+    .stats-strip .stat .unit {
+      font-family: "EB Garamond", serif;
+      font-size: 11pt;
+      color: var(--ink-soft);
+      margin-left: 1mm;
+    }
+
+    .stop-marker {
+      width: 18px; height: 18px;
+      background: #b45309;
+      border: 1.5px solid #fdfbf7;
+      border-radius: 50%;
+      box-shadow: 0 0 0 0.5pt rgba(0,0,0,0.5);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "EB Garamond", serif;
+      font-weight: 600;
+      font-size: 9pt;
+      color: #fdfbf7;
+      line-height: 1;
+    }
+    .stop-label {
+      font-family: "Inter", sans-serif;
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: #fdfbf7;
+      text-shadow:
+        0 0 2px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.7),
+        1px 1px 0 rgba(0,0,0,0.7), -1px -1px 0 rgba(0,0,0,0.7);
+      pointer-events: none;
+      white-space: nowrap;
+      transform: translate(-50%, -190%);
+    }
+
+    .map-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-top: 5mm;
+      gap: 10mm;
+      font-size: 9.5pt;
+      color: var(--ink-soft);
+    }
+    .legend { display: flex; flex-direction: column; gap: 1.2mm; }
+    .legend .label {
+      font-family: "EB Garamond", serif;
+      font-size: 10.5pt;
+      color: var(--ink);
+      margin-bottom: 1mm;
+    }
+    .legend .row { display: flex; align-items: center; gap: 3mm; }
+    .legend .swatch {
+      width: 10px; height: 10px;
+      border: 0.5pt solid var(--ink);
+    }
+    .legend .row span:last-child { color: var(--ink); font-size: 10pt; }
+    .attribution {
+      font-family: "EB Garamond", serif;
+      font-size: 9.5pt;
+      text-align: right;
+      max-width: 90mm;
+      line-height: 1.5;
+    }
+
+    .stop-legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 8mm;
+      row-gap: 1.5mm;
+      font-size: 10pt;
+      flex: 1;
+    }
+    .stop-legend .stop-row {
+      display: flex;
+      align-items: baseline;
+      gap: 2.5mm;
+    }
+    .stop-legend .stop-num {
+      font-family: "EB Garamond", serif;
+      font-weight: 500;
+      color: #b45309;
+      min-width: 5mm;
+      text-align: right;
+    }
+    .stop-legend .stop-title {
+      font-family: "EB Garamond", serif;
+      color: var(--ink);
+    }
+
+    .parcelle-label {
+      font-family: "Inter", sans-serif;
+      font-size: 9pt;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      text-shadow:
+        0 0 2px #ffffff, 0 0 2px #ffffff,
+        0 0 2px #ffffff, 1px 1px 0 #ffffff, -1px -1px 0 #ffffff;
+      pointer-events: none; white-space: nowrap;
+      transform: translate(-50%, -50%);
+    }
+    .parcelle-label.on-ortho {
+      color: #ffffff;
+      text-shadow:
+        0 0 2px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.7),
+        1px 1px 0 rgba(0,0,0,0.6), -1px -1px 0 rgba(0,0,0,0.6);
+    }
+
+    /* --- Table page --- */
+    .lede {
+      font-family: "EB Garamond", serif;
+      font-size: 13pt;
+      font-weight: 400;
+      color: var(--ink);
+      line-height: 1.45;
+      margin: 0 0 6mm;
+      max-width: 150mm;
+    }
+
+    table.parcelles {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5pt;
+    }
+    table.parcelles th {
+      font-family: "EB Garamond", serif;
+      font-weight: 500;
+      font-size: 10pt;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      text-align: left;
+      padding: 3mm 4mm 2mm 0;
+      border-bottom: 0.75pt solid var(--ink);
+    }
+    table.parcelles td {
+      padding: 2.5mm 4mm 2.5mm 0;
+      border-bottom: 0.4pt solid var(--rule-soft);
+      vertical-align: middle;
+    }
+    table.parcelles td:last-child, table.parcelles th:last-child { padding-right: 0; }
+    table.parcelles td.num, table.parcelles th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    table.parcelles tr.total td {
+      border-top: 0.5pt solid var(--ink);
+      border-bottom: none;
+      padding-top: 3.5mm;
+      font-weight: 600;
+      font-family: "EB Garamond", serif;
+      font-size: 11.5pt;
+    }
+    .habitat {
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5mm;
+    }
+    .habitat .swatch {
+      width: 9px; height: 9px;
+      border: 0.5pt solid var(--ink);
+      flex-shrink: 0;
+    }
+    .footnote {
+      font-family: "EB Garamond", serif;
+      font-size: 9.5pt;
+      color: var(--ink-soft);
+      margin-top: 8mm;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <!-- Page 1: Projet (overview) -->
+  <section class="page">
+    <header class="report-header">
+      <div>
+        <div class="eyebrow">Projet</div>
+        <h1 class="title">Réserve bioculturelle</h1>
+      </div>
+      <div class="meta">
+        <div class="place">Le Roudet · Razès · 87122</div>
+        <div>Alexandre Gouy — Mars 2024</div>
+      </div>
+    </header>
+
+    <p class="lede">
+      Une réserve d'un nouveau genre en Limousin&nbsp;: valoriser ensemble le patrimoine naturel et le patrimoine culturel du lieu, plutôt que de le mettre sous cloche.
+    </p>
+
+    <div class="prose">
+      <h2>Une approche bioculturelle</h2>
+      <p>
+        À la différence d'une réserve naturelle classique, une réserve bioculturelle met en lumière l'histoire partagée entre un milieu et les habitants d'une commune. Sylviculture, chasse, pêche, promenade&nbsp;: les interactions ne sont pas exclues, elles sont racontées.
+      </p>
+
+      <h2>Le lieu</h2>
+      <p>
+        Le Roudet est un vallon de la commune de Razès (Haute-Vienne), parcouru par un ruisseau qui rejoint la Couze à hauteur du moulin du Roudet — du nom occitan <em>rodet</em>, désignant une roue horizontale de moulin.
+      </p>
+
+      <h2>Méthode</h2>
+      <ul>
+        <li><em>Réserve privée</em>&nbsp;: acquisition personnelle de parcelles (objectif&nbsp;10&nbsp;ha, déjà 8,4&nbsp;ha en 2024).</li>
+        <li><em>ORE et partenariats</em>&nbsp;: obligations réelles environnementales avec des partenaires associatifs.</li>
+        <li><em>Parcours de randonnée</em>&nbsp;: une boucle au départ de l'église de Razès, sur chemins communaux.</li>
+        <li><em>Médiation</em>&nbsp;: conte initiatique, application géolocalisée, panneaux sur site, bande dessinée.</li>
+        <li><em>Recherche</em>&nbsp;: suivi écologique de terrain et imagerie satellite (projet Mitan).</li>
+      </ul>
+
+      <h2>Bénéfices pour la commune</h2>
+      <p>
+        Attrait touristique entre le lac de Saint-Pardoux et le village, animations pédagogiques pour l'école, lieu d'étude scientifique, appui sur des dispositifs réglementaires (ZAN, Natura 2000).
+      </p>
+    </div>
+  </section>
+
+  <!-- Page 2: Randonnée map (showcase) -->
+  <section class="page">
+    <header class="report-header">
+      <div>
+        <div class="eyebrow">Médiation — exemple</div>
+        <h1 class="title">Parcours de randonnée</h1>
+      </div>
+      <div class="meta">
+        <div class="place">Boucle · départ église de Razès</div>
+        <div>Conte initiatique en 8 étapes</div>
+      </div>
+    </header>
+    <p class="lede">
+      Une promenade d'une petite demi-journée sur chemins communaux, jalonnée de huit étapes&nbsp;: l'éveil de Pèire, élémentaire de pierre parti à la recherche de ses origines.
+    </p>
+    <div id="map-trail" class="map"></div>
+    <div class="map-footer">
+      <div class="stop-legend" id="stop-legend"></div>
+      <div class="attribution">
+        Fond cartographique : Orthophotos © IGN / Géoplateforme.<br>
+        Tracé&nbsp;: roudet-01.geojson.
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 3: Plan IGN map -->
+  <section class="page">
+    <header class="report-header">
+      <div>
+        <div class="eyebrow">Réserve bioculturelle</div>
+        <h1 class="title">Le Roudet</h1>
+      </div>
+      <div class="meta">
+        <div class="place">Razès · Haute-Vienne · 87122</div>
+        <div id="gen-date"></div>
+      </div>
+    </header>
+    <div id="map" class="map"></div>
+    <div class="map-footer">
+      <div class="legend" id="legend"></div>
+      <div class="attribution">
+        Fond cartographique : Plan IGN © IGN / Géoplateforme.<br>
+        Parcellaire issu de l'API Carto cadastre (IGN).
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 4: Aerial map -->
+  <section class="page">
+    <header class="report-header">
+      <div>
+        <div class="eyebrow">Vue aérienne</div>
+        <h1 class="title">Le Roudet</h1>
+      </div>
+      <div class="meta">
+        <div class="place">Razès · Haute-Vienne · 87122</div>
+        <div id="gen-date-2"></div>
+      </div>
+    </header>
+    <div id="map-ortho" class="map"></div>
+    <div class="map-footer">
+      <div class="legend" id="legend-ortho"></div>
+      <div class="attribution">
+        Fond cartographique : Orthophotos © IGN / Géoplateforme.<br>
+        Parcellaire issu de l'API Carto cadastre (IGN).
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 5: Table -->
+  <section class="page">
+    <header class="report-header">
+      <div>
+        <div class="eyebrow">Inventaire</div>
+        <h1 class="title">Parcelles</h1>
+      </div>
+      <div class="meta">
+        <div class="place">Section cadastrale B</div>
+        <div>Statut : Réserve Bioculturelle</div>
+      </div>
+    </header>
+    <p class="lede">Dix parcelles contiguës, propriété d'Alexandre Gouy, totalisant 8,43 hectares.</p>
+    <table class="parcelles">
+      <thead>
+        <tr>
+          <th>Section</th>
+          <th class="num">Numéro</th>
+          <th>Propriétaire</th>
+          <th>Habitat</th>
+          <th class="num">Surface (ha)</th>
+        </tr>
+      </thead>
+      <tbody id="parcelles-tbody"></tbody>
+    </table>
+    <p class="footnote">
+      Surfaces issues du champ <em>contenance</em> retourné par l'API Carto cadastre (IGN), converties en hectares.
+    </p>
+  </section>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="data/parcelles.js"></script>
+  <script src="data/randonnee.js"></script>
+  <script>
+    const CATEGORIES = {
+      "Bois":                       { color: "#6F8F5C" },
+      "Lande à bruyères / Bois":    { color: "#9C8BA8" },
+      "Pré (ruisseau)":             { color: "#88B0A6" },
+    };
+    const FALLBACK_COLOR = "#cccccc";
+
+    const dateStr = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" });
+    document.getElementById("gen-date").textContent = dateStr;
+    document.getElementById("gen-date-2").textContent = dateStr;
+
+    // --- Table ---
+    const features = window.PARCELLES_GEOJSON.features.slice().sort((a, b) =>
+      parseInt(a.properties.numero, 10) - parseInt(b.properties.numero, 10)
+    );
+    const tbody = document.getElementById("parcelles-tbody");
+    let totalHa = 0;
+    for (const f of features) {
+      const p = f.properties;
+      const ha = p.contenance / 10000;
+      totalHa += ha;
+      const color = (CATEGORIES[p.categorie] || { color: FALLBACK_COLOR }).color;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${p.section.replace(/^0/, "")}</td>
+        <td class="num">${parseInt(p.numero, 10)}</td>
+        <td>${p.proprietaire}</td>
+        <td><span class="habitat"><span class="swatch" style="background:${color}"></span>${p.categorie}</span></td>
+        <td class="num">${ha.toFixed(4)}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+    const totalRow = document.createElement("tr");
+    totalRow.className = "total";
+    totalRow.innerHTML = `
+      <td colspan="4">Total</td>
+      <td class="num">${totalHa.toFixed(4)}</td>
+    `;
+    tbody.appendChild(totalRow);
+
+    // --- Maps ---
+    // Parcelles to display on the map (excludes B 595 which is detached from the main cluster).
+    const MAP_EXCLUDE_NUMEROS = new Set(["0595"]);
+    const mapFeatures = window.PARCELLES_GEOJSON.features.filter(
+      (f) => !MAP_EXCLUDE_NUMEROS.has(f.properties.numero)
+    );
+    const mapGeojson = { type: "FeatureCollection", features: mapFeatures };
+
+    const BASEMAPS = {
+      plan: {
+        tiles: "https://data.geopf.fr/wmts?layer=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&style=normal&tilematrixset=PM&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image%2Fpng&TileMatrix={z}&TileCol={x}&TileRow={y}",
+        maxzoom: 19,
+        paint: { "raster-saturation": -0.65, "raster-contrast": -0.1, "raster-brightness-max": 0.98, "raster-opacity": 0.75 },
+        fillOpacity: 0.62,
+        outlineColor: "#1f1b16",
+        outlineWidth: 1.2,
+        outlineOpacity: 0.9,
+      },
+      ortho: {
+        tiles: "https://data.geopf.fr/wmts?layer=ORTHOIMAGERY.ORTHOPHOTOS&style=normal&tilematrixset=PM&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image%2Fjpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
+        maxzoom: 20,
+        paint: { "raster-saturation": -0.25, "raster-contrast": -0.05, "raster-brightness-max": 0.95, "raster-opacity": 0.95 },
+        fillOpacity: 0.45,
+        outlineColor: "#ffffff",
+        outlineWidth: 1.6,
+        outlineOpacity: 0.95,
+      },
+    };
+
+    const fillColorExpr = ["match", ["get", "categorie"]];
+    for (const [name, cfg] of Object.entries(CATEGORIES)) fillColorExpr.push(name, cfg.color);
+    fillColorExpr.push(FALLBACK_COLOR);
+
+    function bboxCenter(geom) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const visit = (c) => {
+        if (typeof c[0] === "number") {
+          if (c[0] < minX) minX = c[0]; if (c[0] > maxX) maxX = c[0];
+          if (c[1] < minY) minY = c[1]; if (c[1] > maxY) maxY = c[1];
+        } else c.forEach(visit);
+      };
+      visit(geom.coordinates);
+      return { center: [(minX + maxX) / 2, (minY + maxY) / 2], bbox: [[minX, minY], [maxX, maxY]] };
+    }
+
+    const featureBoxes = mapFeatures.map((f) => bboxCenter(f.geometry));
+    const rawBbox = featureBoxes.reduce(
+      (acc, fb) => [
+        [Math.min(acc[0][0], fb.bbox[0][0]), Math.min(acc[0][1], fb.bbox[0][1])],
+        [Math.max(acc[1][0], fb.bbox[1][0]), Math.max(acc[1][1], fb.bbox[1][1])],
+      ],
+      [[Infinity, Infinity], [-Infinity, -Infinity]]
+    );
+    // Buffer the bbox so the surrounding village (Razès, just south) is visible.
+    const LON_BUFFER = 0.008; // ~620m at lat 46°
+    const LAT_BUFFER = 0.0065; // ~720m
+    const bbox = [
+      [rawBbox[0][0] - LON_BUFFER, rawBbox[0][1] - LAT_BUFFER],
+      [rawBbox[1][0] + LON_BUFFER, rawBbox[1][1] + LAT_BUFFER],
+    ];
+
+    const EXPECTED_MAPS = 3;
+    const readyFlags = {};
+    function markReady(key) {
+      readyFlags[key] = true;
+      if (Object.values(readyFlags).filter(Boolean).length >= EXPECTED_MAPS) {
+        window.__mapReady = true;
+      }
+    }
+
+    function createMap(containerId, basemapKey) {
+      const cfg = BASEMAPS[basemapKey];
+      const sources = {
+        basemap: { type: "raster", tiles: [cfg.tiles], tileSize: 256, maxzoom: cfg.maxzoom },
+        parcelles: { type: "geojson", data: mapGeojson },
+      };
+      const layers = [
+        { id: "basemap", type: "raster", source: "basemap", paint: cfg.paint },
+        { id: "parcelles-fill", type: "fill", source: "parcelles",
+          paint: { "fill-color": fillColorExpr, "fill-opacity": cfg.fillOpacity } },
+        { id: "parcelles-outline", type: "line", source: "parcelles",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": cfg.outlineColor, "line-width": cfg.outlineWidth, "line-opacity": cfg.outlineOpacity } },
+      ];
+      const m = new maplibregl.Map({
+        container: containerId,
+        style: { version: 8, glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources, layers },
+        bounds: bbox,
+        fitBoundsOptions: { padding: 40, animate: false },
+        interactive: false,
+        attributionControl: false,
+        preserveDrawingBuffer: true,
+      });
+      m.on("load", () => {
+        mapFeatures.forEach((f, i) => {
+          const el = document.createElement("div");
+          el.className = "parcelle-label";
+          if (basemapKey === "ortho") el.classList.add("on-ortho");
+          el.textContent = `B ${parseInt(f.properties.numero, 10)}`;
+          new maplibregl.Marker({ element: el, anchor: "center" })
+            .setLngLat(featureBoxes[i].center)
+            .addTo(m);
+        });
+      });
+      readyFlags[basemapKey] = false;
+      m.once("idle", () => {
+        m.once("idle", () => {
+          markReady(basemapKey);
+        });
+        m.triggerRepaint();
+      });
+      return m;
+    }
+
+    createMap("map", "plan");
+    createMap("map-ortho", "ortho");
+
+    // --- Trail map (Mitan style: ortho + hydro + labels) ---
+    (function createTrailMap() {
+      const IGN_WMTS = "https://data.geopf.fr/wmts";
+      const trail = window.ROUDET_TRAIL;
+      const stops = window.ROUDET_STOPS;
+
+      const trailSources = {
+        "ign-ortho": {
+          type: "raster",
+          tiles: [`${IGN_WMTS}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg`],
+          tileSize: 256, maxzoom: 20,
+        },
+        "ign-hydro": {
+          type: "raster",
+          tiles: [`${IGN_WMTS}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=HYDROGRAPHY.HYDROGRAPHY&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png`],
+          tileSize: 256, maxzoom: 18,
+        },
+        "ign-labels": {
+          type: "raster",
+          tiles: [`${IGN_WMTS}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALNAMES.NAMES&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png`],
+          tileSize: 256, minzoom: 6, maxzoom: 18,
+        },
+        parcelles: { type: "geojson", data: mapGeojson },
+        trail: { type: "geojson", data: trail },
+      };
+
+      const trailLayers = [
+        { id: "ign-ortho", type: "raster", source: "ign-ortho",
+          paint: { "raster-saturation": -0.25, "raster-contrast": -0.05, "raster-brightness-max": 0.95 } },
+        { id: "ign-hydro", type: "raster", source: "ign-hydro", paint: { "raster-opacity": 0.7 } },
+        { id: "parcelles-outline", type: "line", source: "parcelles",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#ffffff", "line-width": 1.4, "line-opacity": 0.95, "line-dasharray": [2, 1.5] } },
+        // Trail: white glow underneath + burnt-orange dashed line on top
+        { id: "trail-glow", type: "line", source: "trail",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#ffffff", "line-width": 6, "line-opacity": 0.35, "line-blur": 2 } },
+        { id: "trail-line", type: "line", source: "trail",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#b45309", "line-width": 2.2, "line-opacity": 0.95, "line-dasharray": [3, 2] } },
+        { id: "ign-labels", type: "raster", source: "ign-labels", paint: { "raster-opacity": 1 } },
+      ];
+
+      // Bounds = trail extent with small breathing room
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const [x, y] of trail.features[0].geometry.coordinates) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+      const trailBbox = [
+        [minX - 0.0015, minY - 0.0010],
+        [maxX + 0.0015, maxY + 0.0010],
+      ];
+
+      const m = new maplibregl.Map({
+        container: "map-trail",
+        style: { version: 8, glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources: trailSources, layers: trailLayers },
+        bounds: trailBbox,
+        fitBoundsOptions: { padding: 30, animate: false },
+        interactive: false,
+        attributionControl: false,
+        preserveDrawingBuffer: true,
+      });
+
+      m.on("load", () => {
+        stops.forEach((s, i) => {
+          const marker = document.createElement("div");
+          marker.className = "stop-marker";
+          marker.textContent = String(i + 1);
+          new maplibregl.Marker({ element: marker, anchor: "center" })
+            .setLngLat([s.lng, s.lat])
+            .addTo(m);
+        });
+      });
+
+      // Stop legend list (rendered in the map-footer below the trail map)
+      const legendEl = document.getElementById("stop-legend");
+      if (legendEl) {
+        stops.forEach((s, i) => {
+          const row = document.createElement("div");
+          row.className = "stop-row";
+          row.innerHTML = `<span class="stop-num">${i + 1}.</span><span class="stop-title">${s.title}</span>`;
+          legendEl.appendChild(row);
+        });
+      }
+
+      readyFlags["trail"] = false;
+      m.once("idle", () => {
+        m.once("idle", () => markReady("trail"));
+        m.triggerRepaint();
+      });
+    })();
+
+    // --- Legends ---
+    function renderLegend(containerId) {
+      const el = document.getElementById(containerId);
+      const label = document.createElement("div");
+      label.className = "label";
+      label.textContent = "Habitats";
+      el.appendChild(label);
+      for (const [name, cfg] of Object.entries(CATEGORIES)) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<span class="swatch" style="background:${cfg.color}"></span><span>${name}</span>`;
+        el.appendChild(row);
+      }
+    }
+    renderLegend("legend");
+    renderLegend("legend-ortho");
+  </script>
+</body>
+</html>

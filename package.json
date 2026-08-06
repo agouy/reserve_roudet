@@ -1,0 +1,14 @@
+{
+  "name": "reserve-roudet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node scripts/fetch_parcelles.mjs",
+    "data": "node scripts/build_randonnee_data.mjs",
+    "report": "node scripts/build_report.mjs"
+  },
+  "devDependencies": {
+    "puppeteer": "^24.15.0"
+  }
+}
